@@ -1,50 +1,132 @@
 # Quench
 
-**Finds the parts of an agent's work that no longer need a model, and runs them without one.**
-
-An agent that has done the same task two hundred times still pays for a model on run two hundred and one. Quench reads the tool calls it already made, checks which workflows are truly repeatable, and compiles those into signed files that run with no model in the loop. Anything it doesn't recognise goes back to the agent.
+**Your AI agent does the same task every day. Quench learns the task and runs it without the AI.**
 
 [![A lease workflow, from agent runs to a run without a model](docs/media/demo.gif)](docs/media/demo.mp4)
 
-**[Watch the 3½ minute walkthrough](docs/media/demo.mp4)** · [Download the demo](../../releases/latest) · [Architecture](docs/architecture.md) · [One request, call by call](docs/worked-example.md) · [AWS, Azure and Google Cloud](docs/cloud.md)
+**[Watch the 3½ minute walkthrough](docs/media/demo.mp4)** · [Try the demo](#try-it) · [Architecture](docs/architecture.md) · [One request, call by call](docs/worked-example.md) · [AWS, Azure and Google Cloud](docs/cloud.md)
 
-## The idea in one example
+**On this page:** [The problem](#the-problem) · [What Quench does](#what-quench-does) · [Example](#an-example-from-start-to-finish) · [How it works](#how-it-works) · [Adding it to your app](#adding-it-to-your-app) · [When to use it](#when-to-use-it) · [Try it](#try-it) · [Numbers](#numbers) · [Cloud](#in-your-cloud) · [Questions](#questions) · [Status](#status)
 
-An agent reads a lease and saves four facts from it. That takes six tool calls, and a model decides each one:
+## The problem
+
+An AI agent works by asking a model what to do next, again and again, until the task is done. That is what you want when the task is new.
+
+Most business tasks are not new. An agent that reads leases does the same six things for every lease. On the two hundredth lease it still asks the model six times, and you still pay, wait, and hope it does the same thing it did yesterday.
+
+## What Quench does
+
+Quench watches the agent work. When it sees a task done the same way enough times, it writes the steps down as a small program, checks it, and signs it. From then on that program does the task, and no model is called.
+
+The agent doesn't go away. If anything looks different from what Quench learned, the work goes back to the agent.
+
+| | Agent alone | Agent with Quench |
+|---|---|---|
+| A task it has done many times | model decides every step | the signed program runs, no model |
+| A new kind of task | model decides every step | the same: the agent does it |
+| Something unexpected in the input | model decides what to do | handed back to the agent, with the reason |
+| Can you see what will run? | only after it has run | yes, it is a file you can read |
+
+If you know compilers, this is a just-in-time compiler for agents. The agent is the interpreter, and the paths that get used a lot are compiled.
+
+## An example from start to finish
+
+The agent gets a lease and has to save four facts from it: the term, the rent, the yearly increase and whether it can be renewed.
+
+**1. The agent does it, as it always has.** It makes six tool calls. A tool is just a function the agent may use, such as "read this file".
+
+```text
+read_lease       L-050                    ->  the text of the lease
+extract_clause   the text, "term"         ->  36
+extract_clause   the text, "annual_rent"  ->  575000
+extract_clause   the text, "escalation"   ->  3.0
+extract_clause   the text, "renewal"      ->  YES
+write_record     L-050, the four facts    ->  saved
+```
+
+**2. Quench compares the runs.** Every lease takes the same six steps. Only the values change, and Quench works out where each value comes from:
 
 | Step | Tool | Where its input comes from |
 |---|---|---|
-| 1 | `read_lease` | `document_id`, from the caller |
-| 2 to 5 | `extract_clause` | the text from step 1, plus a fixed clause name |
-| 6 | `write_record` | the id, plus the four answers from steps 2 to 5 |
+| 1 | `read_lease` | the lease id, sent by your app |
+| 2 to 5 | `extract_clause` | the text from step 1, plus a word that never changes |
+| 6 | `write_record` | the lease id, plus the answers from steps 2 to 5 |
 
-The next lease takes the same six steps, and so does the one after. Only the values change. Quench works out that table by itself, from recorded runs. After that, the caller sends one document id, the six calls happen, and no model is involved.
+So the whole task needs one input from you: the lease id.
 
-Think of a just-in-time compiler. The agent is the interpreter, and it stays in charge of anything new. Quench takes over only the paths that have proved they come out the same.
+**3. It has to prove itself.** Quench signs the program but doesn't use it yet. It checks it against the next ten times the agent does the task. All ten must match.
 
-## How the parts fit
+**4. Now it runs.** Your app sends a new lease id. The same six tools are called in the same order, and the four facts are saved. The model is not called.
+
+The [worked example](docs/worked-example.md) shows the real requests and responses.
+
+## How it works
 
 ![Quench architecture: control learns and signs, runners verify and run](docs/diagrams/architecture.svg)
 
 Interactive version: [docs/interactive/architecture.html](https://shramanpadhalni-web.github.io/quench/docs/interactive/architecture.html)
 
-1. **Collect.** The agent's tool calls arrive as OpenTelemetry spans. The agent itself is not changed.
-2. **Compile.** Runs with the same steps are grouped, and each input is traced to where it came from.
-3. **Check.** At least ten runs must take the same steps, and the same input must always give the same output.
-4. **Sign.** The steps, fixed values and data flow go into one readable file, under an Ed25519 signature.
-5. **Shadow.** The signed workflow is compared with new agent runs. Ten matches in a row seal it. One mismatch sends it back.
-6. **Verify.** On every request, a runner checks the state, signature, key and inputs before it calls anything.
-7. **Run.** It calls your tools, one step at a time. It has no model client at all.
+There are two parts. **Control** (top) learns and signs. **Runners** (bottom) do the work.
 
-Control and runners are separate on purpose. Control holds the signing key and never calls a tool. Runners call tools, but they can only read, and they can't sign.
+| Step | What happens | Why |
+|---|---|---|
+| 1. Collect | The agent's tool calls are sent to control as a log | The agent itself doesn't change |
+| 2. Compile | Runs with the same steps are grouped, and every input is traced to its source | This becomes the program |
+| 3. Check | At least ten runs must take the same steps, and the same input must always give the same output | Some tasks look repeatable and are not |
+| 4. Sign | The program is locked with a digital signature | Nobody can change it later without being noticed |
+| 5. Shadow | It is compared with ten new agent runs | It earns trust before it is used |
+| 6. Verify | For every request, a runner checks the signature and the inputs first | Nothing starts if something is off |
+| 7. Run | The runner calls your tools, one step at a time | There is no model in this part at all |
 
-## How the calls happen
+Control has the signing key but never calls your tools. Runners call your tools but can't sign or change a program. If one part is broken into, it can't do the other's job.
+
+### What the calls look like
 
 ![Sequence of calls for one lease, and for a request that is handed back](docs/diagrams/call-flow.svg)
 
 Interactive version: [docs/interactive/call-flow.html](https://shramanpadhalni-web.github.io/quench/docs/interactive/call-flow.html)
 
-The [worked example](docs/worked-example.md) shows the real requests and responses for this.
+The top half is a normal request. The bottom half is a request with an input Quench has never seen, so the agent takes it.
+
+### How trust is gained and lost
+
+![Workflow states: observing, shadow, sealed, revoked](docs/diagrams/lifecycle.svg)
+
+Interactive version: [docs/interactive/lifecycle.html](https://shramanpadhalni-web.github.io/quench/docs/interactive/lifecycle.html)
+
+- **Observing:** the agent does the work and Quench only watches.
+- **Shadow:** the program is signed and being compared, but not used.
+- **Sealed:** it runs the task.
+- **Revoked:** a person switched it off for good.
+
+One mismatch in shadow sends it back to the start. If one of your tools begins to answer in a different shape, a sealed program goes back to shadow.
+
+## Adding it to your app
+
+The download on this page is a demo. This is how the full service connects to an app.
+
+Send the agent's tool calls to Quench as OpenTelemetry spans, a common logging format that many agent frameworks can already export. Then add one `if`:
+
+```python
+answer = post(f"{RUNNER}/v1/workflows/{workflow}/run", {"inputs": {"document_id": lease}})
+result = answer["output"] if answer["handled"] else agent.run(lease)
+```
+
+If Quench can do the task, you get the result. If it can't, your agent does it, as before.
+
+## When to use it
+
+**A good fit**
+
+- The agent does the same task many times: reading documents, filling records, routine checks
+- The steps are the same each time, and only the data changes
+- You need to show exactly what will run, and what ran
+
+**Not a good fit**
+
+- Every request is different, such as open conversation or research
+- The model writes something itself, such as a summary or a reply
+- The steps depend on what was found along the way
 
 ## Try it
 
@@ -58,7 +140,7 @@ Get-FileHash .\quench-demo.exe -Algorithm SHA256
 .\quench-demo.exe
 ```
 
-It takes about a minute. Use `--fast` to skip the reading pauses, or `--json` for the results alone. The build is not code-signed, so Windows may ask you to confirm it.
+It takes about a minute, and shows five things: the recorded runs, which workflows pass the checks, what Quench learned, a new lease processed without a model, and what it refuses. Use `--fast` to skip the reading pauses, or `--json` for the results alone. The build is not code-signed, so Windows may ask you to confirm it.
 
 ## Numbers
 
@@ -78,7 +160,7 @@ The runs were recorded from a live agent working on synthetic documents. The 52 
 
 ## In your cloud
 
-Quench ships as one container image with two roles. There is a Terraform recipe for each cloud:
+Quench is built as one container image with two roles, and there is a Terraform recipe for each cloud. The image and recipes are private, like the source. This is what each one uses:
 
 | | AWS | Azure | Google Cloud |
 |---|---|---|---|
@@ -88,6 +170,20 @@ Quench ships as one container image with two roles. There is a Terraform recipe 
 | Private entry | Internal load balancer | Internal ingress | Internal ingress |
 
 The containers are tested end to end on a local machine. The recipes pass `terraform validate` and their own tests, which check things like "a runner can't read the signing key". **They have not been deployed to a live account yet.** [Diagrams and details](docs/cloud.md)
+
+## Questions
+
+**Does it replace my agent?** No. The agent teaches Quench, and handles everything Quench hasn't learned.
+
+**What if Quench learned something wrong?** Ten new agent runs in a row have to match before it is used. That catches programs that differ from the agent. It doesn't catch an agent that is wrong in the same way every time, so check your agent's results first.
+
+**Which tasks does it refuse?** Any task where it sees the output change while the input stays the same. In the demo, one task took the same five steps 31 times but wrote a new time stamp on each run. Quench refuses to sign it.
+
+**What if a tool fails halfway?** The run stops, and the reply lists the steps that finished, so the agent knows what has already happened.
+
+**Can someone change a signed program?** Not without being noticed. If a step, a fixed value or the signature is changed, the runner refuses and calls nothing.
+
+**Do I have to use a certain model or framework?** No. Quench only looks at tool calls, not at the model that made them.
 
 ## Status
 
