@@ -1,0 +1,125 @@
+{
+  "schema_version": 2,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "How a workflow earns trust, and loses it",
+    "output": "docs/interactive/lifecycle.html",
+    "locale": "en",
+    "visual_preset": "editorial",
+    "quality_profile": "showcase"
+  },
+  "lanes": [
+    {
+      "id": "main",
+      "label": "Earning trust"
+    },
+    {
+      "id": "terminal",
+      "label": "The end"
+    }
+  ],
+  "states": [
+    {
+      "id": "observing",
+      "type": "start",
+      "label": "Observing",
+      "sublabel": "agent does it",
+      "lane": "main",
+      "col": 0,
+      "step": "01"
+    },
+    {
+      "id": "shadow",
+      "type": "waiting",
+      "label": "Shadow",
+      "sublabel": "compared only",
+      "lane": "main",
+      "col": 2,
+      "step": "02"
+    },
+    {
+      "id": "sealed",
+      "type": "success",
+      "label": "Sealed",
+      "sublabel": "runs, no model",
+      "lane": "main",
+      "col": 4,
+      "step": "03"
+    },
+    {
+      "id": "revoked",
+      "type": "failure",
+      "label": "Revoked",
+      "sublabel": "final",
+      "lane": "terminal",
+      "col": 4
+    }
+  ],
+  "transitions": [
+    {
+      "from": "observing",
+      "to": "shadow",
+      "label": "10 runs agree",
+      "variant": "emphasis"
+    },
+    {
+      "from": "shadow",
+      "to": "sealed",
+      "label": "10 matches",
+      "variant": "emphasis"
+    },
+    {
+      "from": "shadow",
+      "to": "observing",
+      "label": "one mismatch",
+      "variant": "dashed",
+      "route": "bottom-channel",
+      "fromSide": "bottom",
+      "toSide": "bottom"
+    },
+    {
+      "from": "sealed",
+      "to": "shadow",
+      "label": "answer changed",
+      "variant": "dashed",
+      "route": "top-channel",
+      "fromSide": "top",
+      "toSide": "top"
+    },
+    {
+      "from": "sealed",
+      "to": "revoked",
+      "label": "by a person",
+      "variant": "security"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "To be signed",
+      "items": [
+        "At least 10 recorded runs",
+        "The same steps every time",
+        "Same input, same output"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "To be sealed",
+      "items": [
+        "10 new agent runs in a row match",
+        "No tool is called to compare them",
+        "One mismatch starts it again"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "To lose it",
+      "items": [
+        "A tool answers in a new shape",
+        "Or a person revokes it",
+        "A bad request alone changes nothing"
+      ]
+    }
+  ]
+}

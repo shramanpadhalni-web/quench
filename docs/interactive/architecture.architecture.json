@@ -1,0 +1,378 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Quench: how the parts fit",
+    "output": "docs/interactive/architecture.html",
+    "locale": "en",
+    "visual_preset": "editorial",
+    "quality_profile": "showcase"
+  },
+  "components": [
+    {
+      "id": "model",
+      "type": "external",
+      "label": "Model",
+      "sublabel": "any provider",
+      "pos": [
+        40,
+        80
+      ],
+      "size": [
+        150,
+        62
+      ]
+    },
+    {
+      "id": "agent",
+      "type": "frontend",
+      "label": "Your agent",
+      "sublabel": "handles anything new",
+      "pos": [
+        40,
+        240
+      ],
+      "size": [
+        150,
+        62
+      ]
+    },
+    {
+      "id": "app",
+      "type": "frontend",
+      "label": "Your app",
+      "sublabel": "asks for the work",
+      "pos": [
+        40,
+        520
+      ],
+      "size": [
+        150,
+        62
+      ]
+    },
+    {
+      "id": "tools",
+      "type": "external",
+      "label": "Your tools",
+      "sublabel": "APIs, files, databases",
+      "pos": [
+        40,
+        680
+      ],
+      "size": [
+        150,
+        62
+      ]
+    },
+    {
+      "id": "collect",
+      "type": "backend",
+      "label": "1 Collect",
+      "sublabel": "tool calls and results",
+      "pos": [
+        310,
+        80
+      ],
+      "size": [
+        150,
+        62
+      ]
+    },
+    {
+      "id": "cast",
+      "type": "backend",
+      "label": "2 Compile",
+      "sublabel": "steps and data flow",
+      "pos": [
+        510,
+        80
+      ],
+      "size": [
+        150,
+        62
+      ]
+    },
+    {
+      "id": "assay",
+      "type": "backend",
+      "label": "3 Check",
+      "sublabel": "same steps and output",
+      "pos": [
+        710,
+        80
+      ],
+      "size": [
+        150,
+        62
+      ]
+    },
+    {
+      "id": "sign",
+      "type": "security",
+      "label": "4 Sign",
+      "sublabel": "Ed25519, every step",
+      "pos": [
+        910,
+        80
+      ],
+      "size": [
+        150,
+        62
+      ]
+    },
+    {
+      "id": "shadow",
+      "type": "backend",
+      "label": "5 Shadow",
+      "sublabel": "compare with new runs",
+      "pos": [
+        510,
+        240
+      ],
+      "size": [
+        150,
+        62
+      ]
+    },
+    {
+      "id": "kernel",
+      "type": "security",
+      "label": "Lifecycle",
+      "sublabel": "10 matches to seal",
+      "pos": [
+        710,
+        240
+      ],
+      "size": [
+        150,
+        62
+      ]
+    },
+    {
+      "id": "spans",
+      "type": "database",
+      "label": "Agent runs",
+      "sublabel": "tool-call spans",
+      "pos": [
+        310,
+        400
+      ],
+      "size": [
+        150,
+        62
+      ]
+    },
+    {
+      "id": "state",
+      "type": "database",
+      "label": "State",
+      "sublabel": "shadow, sealed, ...",
+      "pos": [
+        710,
+        400
+      ],
+      "size": [
+        150,
+        62
+      ]
+    },
+    {
+      "id": "ingots",
+      "type": "database",
+      "label": "Signed workflows",
+      "sublabel": "readable JSON",
+      "pos": [
+        910,
+        400
+      ],
+      "size": [
+        150,
+        62
+      ]
+    },
+    {
+      "id": "verify",
+      "type": "security",
+      "label": "6 Verify",
+      "sublabel": "state, signature, inputs",
+      "pos": [
+        710,
+        680
+      ],
+      "size": [
+        150,
+        62
+      ]
+    },
+    {
+      "id": "mill",
+      "type": "backend",
+      "label": "7 Run the steps",
+      "sublabel": "no model client",
+      "pos": [
+        310,
+        680
+      ],
+      "size": [
+        150,
+        62
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Quench control (one instance)",
+      "wraps": [
+        "collect",
+        "cast",
+        "assay",
+        "sign",
+        "shadow",
+        "kernel"
+      ],
+      "pad": 24
+    },
+    {
+      "kind": "region",
+      "label": "Quench runner (many copies)",
+      "wraps": [
+        "verify",
+        "mill"
+      ],
+      "pad": 24
+    }
+  ],
+  "connections": [
+    {
+      "from": "agent",
+      "to": "model",
+      "label": "asks each step"
+    },
+    {
+      "from": "agent",
+      "to": "collect",
+      "label": "spans"
+    },
+    {
+      "from": "collect",
+      "to": "cast"
+    },
+    {
+      "from": "cast",
+      "to": "assay"
+    },
+    {
+      "from": "assay",
+      "to": "sign"
+    },
+    {
+      "from": "collect",
+      "to": "spans",
+      "label": "store",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "from": "collect",
+      "to": "shadow",
+      "label": "new runs",
+      "variant": "dashed"
+    },
+    {
+      "from": "shadow",
+      "to": "kernel"
+    },
+    {
+      "from": "sign",
+      "to": "kernel",
+      "label": "signed"
+    },
+    {
+      "from": "sign",
+      "to": "ingots",
+      "label": "write",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "variant": "security"
+    },
+    {
+      "from": "kernel",
+      "to": "state",
+      "label": "write",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "from": "state",
+      "to": "verify",
+      "label": "read only",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "from": "ingots",
+      "to": "verify",
+      "label": "read only",
+      "fromSide": "bottom",
+      "toSide": "right",
+      "variant": "security"
+    },
+    {
+      "from": "app",
+      "to": "verify",
+      "label": "run: document_id",
+      "variant": "emphasis"
+    },
+    {
+      "from": "verify",
+      "to": "mill",
+      "label": "all good",
+      "variant": "emphasis"
+    },
+    {
+      "from": "mill",
+      "to": "tools",
+      "label": "each step",
+      "variant": "emphasis"
+    },
+    {
+      "from": "app",
+      "to": "agent",
+      "label": "handed back",
+      "variant": "dashed",
+      "fromSide": "top",
+      "toSide": "bottom"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Control learns",
+      "items": [
+        "Reads tool calls the agent already makes",
+        "Never calls a tool itself",
+        "The only part that holds the signing key"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Runner runs",
+      "items": [
+        "Reads storage, cannot write to it",
+        "Holds public keys only",
+        "Has no model client at all"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Handed back",
+      "items": [
+        "Anything unknown goes to your agent",
+        "The reply says what already ran",
+        "Those new runs become new evidence"
+      ]
+    }
+  ]
+}

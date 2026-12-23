@@ -1,31 +1,35 @@
 # Quench architecture
 
-This page explains how Quench decides that a workflow can run without a model, and what stops it when that is no longer true.
+This page explains how Quench decides that a workflow can run without a model, and what stops it when that is no longer true. For the same thing as real requests, see [one request, call by call](worked-example.md).
+
+![Quench architecture](diagrams/architecture.svg)
+
+Interactive version: [docs/interactive/architecture.html](interactive/architecture.html)
 
 ## The parts
 
-| Part | Job |
-|---|---|
-| **Cast** | Groups recorded runs into workflows and compiles each into typed steps |
-| **Assay** | Checks that a workflow is repeatable, then signs it |
-| **Ingot** | The signed file. Plain JSON, so you can read what will run |
-| **Vault** | Stores ingots |
-| **Kernel** | Tracks each workflow from observed to sealed, and back |
-| **Mill** | Runs an ingot. It has no model client at all |
-
-```mermaid
-%%{init: {'theme':'base','themeVariables':{'primaryColor':'#FFF6D5','primaryBorderColor':'#C9A227','primaryTextColor':'#16233B','lineColor':'#8C7A3B','secondaryColor':'#FFFBEA','tertiaryColor':'#FFFDF5','fontFamily':'Inter, Segoe UI, sans-serif','fontSize':'15px'}}}%%
-flowchart TB
-    T[Hook logs or<br/>OpenTelemetry spans] --> C[Cast<br/>compile]
-    C --> A[Assay<br/>check and sign]
-    A -->|ingot| V[(Vault)]
-    H[Your host app] -.->|may it run?| K[Kernel<br/>lifecycle]
-    H -->|run this| M[Mill<br/>run]
-    V --> M
-    M --> I[Your tools]
-```
+| Part | Job | Runs in |
+|---|---|---|
+| **Cast** | Groups recorded runs into workflows and compiles each into typed steps | control |
+| **Assay** | Checks that a workflow is repeatable, then signs it | control |
+| **Kernel** | Tracks each workflow from observing to sealed, and back | control |
+| **Ingot** | The signed file. Plain JSON, so you can read what will run | storage |
+| **Vault** | Stores ingots | storage |
+| **Mill** | Checks an ingot and runs it. It has no model client | runner, and shadow comparison |
 
 Quench is written in Python. Trace sources, storage and tool calls all sit behind small interfaces, so a new agent framework needs an adapter and no change to the core.
+
+## Two roles, split by what they may touch
+
+| | Control | Runner |
+|---|---|---|
+| How many | exactly one | as many as you need |
+| Storage | read and write | read only |
+| Signing key | yes | no, and it won't start if you give it one |
+| Calls your tools | never | yes |
+| Takes requests to | receive spans, seal, revoke | run |
+
+If a runner is compromised, it can misuse the tools it was already allowed to call. It can't sign a new workflow or change a stored one. Control is a single writer, so if it's down, nothing new is learned but sealed workflows keep running.
 
 ## Is it repeatable?
 
@@ -42,45 +46,42 @@ If no input ever repeats, the second check has nothing to compare. Quench then r
 
 ## Where inputs come from
 
-For each input, Quench looks for the same value in the output of an earlier step. It keeps a link only if that link holds, at the same place, in every recorded run. One exception drops it.
+Every field of every input ends up in one of three groups, including fields inside nested objects.
 
-In the demo's claims workflow this is enough to run all four steps from a single claim id. Short strings and small numbers are ignored because they match by chance too often.
+- **From an earlier step.** The same value sits at the same place in an earlier output, in every recorded run. One exception drops the link.
+- **Fixed.** The value never changed in at least ten runs. A clause name is a good example.
+- **From the caller.** Everything else. This is what you send.
+
+Small numbers and short words match by chance, so they count only when there are at least ten runs behind them. If a value never changed but an earlier step could also explain it, Quench doesn't guess. It leaves that field to the caller.
 
 ## Earning trust, and losing it
 
-```mermaid
-%%{init: {'theme':'base','themeVariables':{'primaryColor':'#FFF6D5','primaryBorderColor':'#C9A227','primaryTextColor':'#16233B','lineColor':'#8C7A3B','secondaryColor':'#FFFBEA','tertiaryColor':'#FFFDF5','fontFamily':'Inter, Segoe UI, sans-serif','fontSize':'15px'}}}%%
-stateDiagram-v2
-    direction LR
-    [*] --> Observing
-    Observing --> Shadow: checked and signed
-    Shadow --> Sealed: 10 matches in a row
-    Shadow --> Observing: one mismatch
-    Sealed --> Shadow: input changed
-    Sealed --> Revoked: revoked by hand
-    Revoked --> [*]
-```
+![Workflow states: observing, shadow, sealed, revoked](diagrams/lifecycle.svg)
 
-Trust takes ten matches to gain and one failure to lose. A stricter policy, meant for work that touches money or credentials, asks for fifty and allows no mismatch at any point. No path skips the shadow stage. A workflow can be revoked from any state; the diagram shows the usual case.
+Interactive version: [docs/interactive/lifecycle.html](interactive/lifecycle.html)
+
+The runs a workflow was compiled from don't count towards its ten matches. Only new agent runs do. To compare them, Quench replays the recorded tool results, so no tool is called a second time.
+
+A stricter policy, meant for work that touches money or credentials, asks for fifty matches. No path skips the shadow stage. A workflow can be revoked from any state; the diagram shows the usual case.
+
+A bad request can't demote a workflow. It is demoted only when one of your own tools returns something it never returned before.
 
 ## Before anything runs
 
-Mill checks these in order. If one fails, it returns a reason and the caller gives the work to the agent.
+A runner checks these in order. If one fails, it returns a reason and the caller gives the work to the agent.
 
-1. The ingot is not revoked.
+1. The workflow is sealed, and not revoked.
 2. The signature is valid.
-3. The signer is on the list of trusted keys, if you set one.
+3. The signer is on the list of trusted keys.
 4. The steps in the file match the digest that was signed.
-5. There is one set of inputs for every step.
-6. Before each step, the input has the shape that was sealed.
+5. Every input is there, nothing extra was sent, and each has the shape that was sealed.
 
-The first five run before any tool is called. The shape check runs step by step, since later inputs depend on earlier outputs. A workflow can therefore stop partway, and tools with side effects should be safe to retry.
+All of that happens before the first tool call. Each later step is checked again once its input is known. If a tool then fails or answers in a new shape, the workflow stops partway. The reply lists the steps that finished, so the agent knows what already happened.
 
-Mill calls tools through the host's own path. It adds no sandbox, and it doesn't go around the one you have.
+Every tool call carries an `Idempotency-Key` made from the run id and the step number. If your app retries with the same run id, a tool that honours the key won't repeat its effect. Tools that change something should honour it.
 
 ## Limits worth knowing
 
 - The output check only sees the period it was given. Something that changes once a day looks constant in fifteen minutes of runs.
-- The revoked flag is not covered by the signature. Someone who can edit the stored file can clear it, so the store needs normal access control.
-- The Kernel decides whether a workflow may run, but Mill doesn't ask it. The host has to make that check before it calls Mill.
-- Without a list of trusted keys, a valid signature proves the file is unchanged. It doesn't prove who signed it.
+- The workflow's state is not covered by the signature. Someone who can write to storage could mark a revoked workflow as sealed, so only control should have write access. They still couldn't change what it does.
+- Quench doesn't sandbox your tools. It calls them through your own endpoint, with whatever checks that endpoint has.

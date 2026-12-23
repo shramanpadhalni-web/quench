@@ -1,0 +1,209 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "One request, call by call",
+    "output": "docs/interactive/call-flow.html",
+    "locale": "en",
+    "visual_preset": "editorial",
+    "quality_profile": "showcase",
+    "viewBox": [
+      1080,
+      620
+    ],
+    "column_fit": "spread"
+  },
+  "participants": [
+    {
+      "id": "app",
+      "type": "frontend",
+      "label": "Your app",
+      "sublabel": "asks for the work"
+    },
+    {
+      "id": "runner",
+      "type": "backend",
+      "label": "Quench runner",
+      "sublabel": "no model"
+    },
+    {
+      "id": "store",
+      "type": "database",
+      "label": "Storage",
+      "sublabel": "read only"
+    },
+    {
+      "id": "tools",
+      "type": "external",
+      "label": "Your tools",
+      "sublabel": "APIs, files"
+    },
+    {
+      "id": "agent",
+      "type": "external",
+      "label": "Agent + model",
+      "sublabel": "the fallback"
+    }
+  ],
+  "segments": [
+    {
+      "from": 150,
+      "to": 412,
+      "label": "Sealed: no model"
+    },
+    {
+      "from": 418,
+      "to": 522,
+      "label": "Handed back"
+    }
+  ],
+  "messages": [
+    {
+      "from": "app",
+      "to": "runner",
+      "y": 170,
+      "label": "1 run: L-050",
+      "variant": "emphasis"
+    },
+    {
+      "from": "runner",
+      "to": "store",
+      "y": 188,
+      "label": "2 read state, file",
+      "variant": "default"
+    },
+    {
+      "from": "store",
+      "to": "runner",
+      "y": 216,
+      "label": "sealed",
+      "variant": "return"
+    },
+    {
+      "from": "runner",
+      "to": "tools",
+      "y": 244,
+      "label": "4 read_lease: L-050",
+      "variant": "emphasis"
+    },
+    {
+      "from": "tools",
+      "to": "runner",
+      "y": 272,
+      "label": "lease text",
+      "variant": "return"
+    },
+    {
+      "from": "runner",
+      "to": "tools",
+      "y": 300,
+      "label": "5-8 extract_clause, four times",
+      "variant": "emphasis"
+    },
+    {
+      "from": "tools",
+      "to": "runner",
+      "y": 328,
+      "label": "36, 575000, 3.0, YES",
+      "variant": "return"
+    },
+    {
+      "from": "runner",
+      "to": "tools",
+      "y": 356,
+      "label": "9 write_record",
+      "variant": "emphasis"
+    },
+    {
+      "from": "tools",
+      "to": "runner",
+      "y": 384,
+      "label": "stored",
+      "variant": "return"
+    },
+    {
+      "from": "runner",
+      "to": "app",
+      "y": 402,
+      "label": "10 done, 0 model calls",
+      "variant": "return"
+    },
+    {
+      "from": "app",
+      "to": "runner",
+      "y": 430,
+      "label": "1 run with region: EU",
+      "variant": "default"
+    },
+    {
+      "from": "runner",
+      "to": "app",
+      "y": 458,
+      "label": "2 unknown input: region",
+      "variant": "return"
+    },
+    {
+      "from": "app",
+      "to": "agent",
+      "y": 486,
+      "label": "3 the agent does the work",
+      "variant": "default"
+    },
+    {
+      "from": "agent",
+      "to": "tools",
+      "y": 514,
+      "label": "4 tool calls",
+      "variant": "default"
+    }
+  ],
+  "activations": [
+    {
+      "participant": "runner",
+      "from": 165,
+      "to": 408,
+      "type": "backend"
+    },
+    {
+      "participant": "runner",
+      "from": 425,
+      "to": 463,
+      "type": "backend"
+    },
+    {
+      "participant": "agent",
+      "from": 481,
+      "to": 519,
+      "type": "external"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Step 3 happens before any call",
+      "items": [
+        "Signature and step digest",
+        "Signed by a key you trust",
+        "Every input present and the right type"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Where values come from",
+      "items": [
+        "document_id from the caller",
+        "Lease text from step 4",
+        "The record from steps 5 to 8"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "When it is handed back",
+      "items": [
+        "No tool has run yet in this example",
+        "If one had, the reply says so",
+        "Retries carry the same key per step"
+      ]
+    }
+  ]
+}

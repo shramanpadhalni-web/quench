@@ -1,0 +1,212 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Quench on Google Cloud",
+    "output": "docs/interactive/deploy-gcp.html",
+    "locale": "en",
+    "visual_preset": "editorial",
+    "quality_profile": "showcase"
+  },
+  "components": [
+    {
+      "id": "hosts",
+      "type": "frontend",
+      "label": "Agent hosts",
+      "sublabel": "your app and agent",
+      "pos": [
+        40,
+        260
+      ],
+      "size": [
+        150,
+        62
+      ]
+    },
+    {
+      "id": "entry",
+      "type": "cloud",
+      "label": "HTTPS URL",
+      "sublabel": "one per service",
+      "pos": [
+        330,
+        260
+      ],
+      "size": [
+        150,
+        62
+      ]
+    },
+    {
+      "id": "control",
+      "type": "security",
+      "label": "Control",
+      "sublabel": "Cloud Run, 1 only",
+      "pos": [
+        620,
+        100
+      ],
+      "size": [
+        150,
+        62
+      ]
+    },
+    {
+      "id": "runner",
+      "type": "backend",
+      "label": "Runner",
+      "sublabel": "Cloud Run, 1 to 10",
+      "pos": [
+        620,
+        420
+      ],
+      "size": [
+        150,
+        62
+      ]
+    },
+    {
+      "id": "store",
+      "type": "database",
+      "label": "Cloud Storage",
+      "sublabel": "versioned, mounted",
+      "pos": [
+        910,
+        260
+      ],
+      "size": [
+        150,
+        62
+      ]
+    },
+    {
+      "id": "secrets",
+      "type": "security",
+      "label": "Secret Manager",
+      "sublabel": "read per account",
+      "pos": [
+        910,
+        100
+      ],
+      "size": [
+        150,
+        62
+      ]
+    },
+    {
+      "id": "tools",
+      "type": "external",
+      "label": "Your tools",
+      "sublabel": "private endpoint",
+      "pos": [
+        1200,
+        420
+      ],
+      "size": [
+        150,
+        62
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Google Cloud project, one region",
+      "wraps": [
+        "entry",
+        "control",
+        "runner",
+        "store",
+        "secrets"
+      ],
+      "pad": 40
+    },
+    {
+      "kind": "security-group",
+      "label": "Internal traffic only",
+      "wraps": [
+        "entry",
+        "control",
+        "runner"
+      ],
+      "pad": 18
+    }
+  ],
+  "connections": [
+    {
+      "from": "hosts",
+      "to": "entry",
+      "label": "HTTPS + token",
+      "variant": "emphasis"
+    },
+    {
+      "from": "entry",
+      "to": "control",
+      "label": "spans, seal, revoke",
+      "fromSide": "top",
+      "toSide": "left"
+    },
+    {
+      "from": "entry",
+      "to": "runner",
+      "label": "run",
+      "variant": "emphasis",
+      "fromSide": "bottom",
+      "toSide": "left"
+    },
+    {
+      "from": "secrets",
+      "to": "control",
+      "label": "signing key",
+      "variant": "security"
+    },
+    {
+      "from": "control",
+      "to": "store",
+      "label": "read + write",
+      "fromSide": "bottom",
+      "toSide": "left"
+    },
+    {
+      "from": "store",
+      "to": "runner",
+      "label": "read only",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "from": "runner",
+      "to": "tools",
+      "label": "one call per step",
+      "variant": "emphasis"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Around it",
+      "items": [
+        "Artifact Registry holds the image",
+        "Cloud Logging gets a JSON line per run",
+        "A service account for each part"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Who can do what",
+      "items": [
+        "Only control can write to storage",
+        "Only control can read the signing key",
+        "The runner gets API and tool tokens"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Status",
+      "items": [
+        "Checked with terraform validate and test",
+        "Not deployed to a live account yet"
+      ]
+    }
+  ]
+}
