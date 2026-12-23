@@ -20,7 +20,7 @@ An agent that has done the same task two hundred times still pays for a model on
 
 ```mermaid
 %%{init: {'theme':'base','themeVariables':{'primaryColor':'#FFF6D5','primaryBorderColor':'#C9A227','primaryTextColor':'#16233B','lineColor':'#8C7A3B','secondaryColor':'#FFFBEA','tertiaryColor':'#FFFDF5','fontFamily':'Inter, Segoe UI, sans-serif','fontSize':'15px'}}}%%
-flowchart LR
+flowchart TB
     A[Agent runs] -->|tool calls| B[Compile]
     B --> C{Repeatable?}
     C -->|no| A
