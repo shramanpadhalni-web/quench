@@ -4,7 +4,7 @@ These requests and responses were captured from the service running locally: one
 
 ![Sequence of calls for one lease](diagrams/call-flow.svg)
 
-Interactive version: [docs/interactive/call-flow.html](interactive/call-flow.html)
+Interactive version: [docs/interactive/call-flow.html](https://shramanpadhalni-web.github.io/quench/docs/interactive/call-flow.html)
 
 ## 1. The agent works, and Quench listens
 

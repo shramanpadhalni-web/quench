@@ -4,7 +4,7 @@ This page explains how Quench decides that a workflow can run without a model, a
 
 ![Quench architecture](diagrams/architecture.svg)
 
-Interactive version: [docs/interactive/architecture.html](interactive/architecture.html)
+Interactive version: [docs/interactive/architecture.html](https://shramanpadhalni-web.github.io/quench/docs/interactive/architecture.html)
 
 ## The parts
 
@@ -58,7 +58,7 @@ Small numbers and short words match by chance, so they count only when there are
 
 ![Workflow states: observing, shadow, sealed, revoked](diagrams/lifecycle.svg)
 
-Interactive version: [docs/interactive/lifecycle.html](interactive/lifecycle.html)
+Interactive version: [docs/interactive/lifecycle.html](https://shramanpadhalni-web.github.io/quench/docs/interactive/lifecycle.html)
 
 The runs a workflow was compiled from don't count towards its ten matches. Only new agent runs do. To compare them, Quench replays the recorded tool results, so no tool is called a second time.
 

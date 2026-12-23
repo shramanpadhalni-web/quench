@@ -26,7 +26,7 @@ Think of a just-in-time compiler. The agent is the interpreter, and it stays in 
 
 ![Quench architecture: control learns and signs, runners verify and run](docs/diagrams/architecture.svg)
 
-Interactive version: [docs/interactive/architecture.html](docs/interactive/architecture.html)
+Interactive version: [docs/interactive/architecture.html](https://shramanpadhalni-web.github.io/quench/docs/interactive/architecture.html)
 
 1. **Collect.** The agent's tool calls arrive as OpenTelemetry spans. The agent itself is not changed.
 2. **Compile.** Runs with the same steps are grouped, and each input is traced to where it came from.
@@ -42,7 +42,7 @@ Control and runners are separate on purpose. Control holds the signing key and n
 
 ![Sequence of calls for one lease, and for a request that is handed back](docs/diagrams/call-flow.svg)
 
-Interactive version: [docs/interactive/call-flow.html](docs/interactive/call-flow.html)
+Interactive version: [docs/interactive/call-flow.html](https://shramanpadhalni-web.github.io/quench/docs/interactive/call-flow.html)
 
 The [worked example](docs/worked-example.md) shows the real requests and responses for this.
 

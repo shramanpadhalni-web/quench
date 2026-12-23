@@ -29,7 +29,7 @@ The recipes also keep every endpoint on the private network, and every request n
 
 ![Quench on AWS](diagrams/deploy-aws.svg)
 
-Interactive version: [docs/interactive/deploy-aws.html](interactive/deploy-aws.html)
+Interactive version: [docs/interactive/deploy-aws.html](https://shramanpadhalni-web.github.io/quench/docs/interactive/deploy-aws.html)
 
 One internal load balancer takes all requests. Paths ending in `/run` go to the runners, and everything else goes to control. The file system refuses any mount without an IAM identity, and only control's role may write. During an update, the old control task stops before the new one starts, so two writers never overlap.
 
@@ -37,7 +37,7 @@ One internal load balancer takes all requests. Paths ending in `/run` go to the 
 
 ![Quench on Azure](diagrams/deploy-azure.svg)
 
-Interactive version: [docs/interactive/deploy-azure.html](interactive/deploy-azure.html)
+Interactive version: [docs/interactive/deploy-azure.html](https://shramanpadhalni-web.github.io/quench/docs/interactive/deploy-azure.html)
 
 The same Azure Files share is attached twice, once with write access for control and once read only for runners. Access to Key Vault is granted secret by secret. Container Apps mounts Azure Files with the storage account key, so that key ends up in the Terraform state. Keep the state encrypted and limit who can read it.
 
@@ -47,7 +47,7 @@ During an update, Azure may briefly run the old and new control side by side. Up
 
 ![Quench on Google Cloud](diagrams/deploy-gcp.svg)
 
-Interactive version: [docs/interactive/deploy-gcp.html](interactive/deploy-gcp.html)
+Interactive version: [docs/interactive/deploy-gcp.html](https://shramanpadhalni-web.github.io/quench/docs/interactive/deploy-gcp.html)
 
 Storage is a bucket mounted as a folder. Caching is turned off on the mount, because a cached listing could let a revoked workflow keep running. Runners send all their traffic through your VPC, so control sees them as internal callers.
 
