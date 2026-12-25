@@ -4,7 +4,7 @@
 
 [![A lease workflow, from agent runs to a run without a model](docs/media/demo.gif)](docs/media/demo.mp4)
 
-**[Watch the 3½ minute walkthrough](docs/media/demo.mp4)** · [Try the demo](#try-it) · [Architecture](docs/architecture.md) · [One request, call by call](docs/worked-example.md) · [AWS, Azure and Google Cloud](docs/cloud.md)
+**[Watch the 3½ minute walkthrough](docs/media/demo.mp4)** · [Try the demo](#try-it) · [Architecture](docs/architecture.md) · [One request, call by call](docs/worked-example.md) · [Decisions](docs/decisions.md) · [Tests and load](docs/testing.md) · [Risks](docs/risks.md) · [AWS, Azure and Google Cloud](docs/cloud.md)
 
 **On this page:** [The problem](#the-problem) · [What Quench does](#what-quench-does) · [Example](#an-example-from-start-to-finish) · [How it works](#how-it-works) · [Adding it to your app](#adding-it-to-your-app) · [When to use it](#when-to-use-it) · [Try it](#try-it) · [Numbers](#numbers) · [Cloud](#in-your-cloud) · [Questions](#questions) · [Status](#status)
 
@@ -78,7 +78,7 @@ There are two parts. **Control** (top) learns and signs. **Runners** (bottom) do
 | 6. Verify | For every request, a runner checks the signature and the inputs first | Nothing starts if something is off |
 | 7. Run | The runner calls your tools, one step at a time | There is no model in this part at all |
 
-Control has the signing key but never calls your tools. Runners call your tools but can't sign or change a program. If one part is broken into, it can't do the other's job.
+Control has the signing key but never calls your tools. Runners call your tools but don't have the key, and they can only read the programs. One gap is left: today both accept the same API token, so a token stolen from a runner also opens control's API. [That and other risks](docs/risks.md)
 
 ### What the calls look like
 
