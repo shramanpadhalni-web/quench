@@ -6,7 +6,7 @@
 
 **[Watch the 3½ minute walkthrough](docs/media/demo.mp4)** · [Try the demo](#try-it) · [Architecture](docs/architecture.md) · [One request, call by call](docs/worked-example.md) · [Decisions](docs/decisions.md) · [Tests and load](docs/testing.md) · [Risks](docs/risks.md) · [AWS, Azure and Google Cloud](docs/cloud.md)
 
-**On this page:** [The problem](#the-problem) · [What Quench does](#what-quench-does) · [Example](#an-example-from-start-to-finish) · [How it works](#how-it-works) · [Adding it to your app](#adding-it-to-your-app) · [When to use it](#when-to-use-it) · [Try it](#try-it) · [Numbers](#numbers) · [Cloud](#in-your-cloud) · [Questions](#questions) · [Status](#status)
+**On this page:** [The problem](#the-problem) · [What Quench does](#what-quench-does) · [Example](#an-example-from-start-to-finish) · [How it works](#how-it-works) · [Adding it to your app](#adding-it-to-your-app) · [When to use it](#when-to-use-it) · [Try it](#try-it) · [Numbers](#numbers) · [Cloud](#in-your-cloud) · [Why Python](#why-python) · [Questions](#questions) · [Status](#status)
 
 ## The problem
 
@@ -170,6 +170,18 @@ Quench is built as one container image with two roles, and there is a Terraform 
 | Private entry | Internal load balancer | Internal ingress | Internal ingress |
 
 The containers are tested end to end on a local machine. The recipes pass `terraform validate` and their own tests, which check things like "a runner can't read the signing key". **They have not been deployed to a live account yet.** [Diagrams and details](docs/cloud.md)
+
+## Why Python
+
+| Reason | What it means here |
+|---|---|
+| **It has to live inside your agent** | Quench can run as a library in the same process as the agent, and most agents are written in Python. Another language would need a second program or a binding |
+| **It must not bring trouble** | Each dependency of Quench becomes one of yours. The core needs a single one, `cryptography` |
+| **The gain isn't in the language** | What it saves is model calls, and those take seconds. Quench itself needs about 0.3 ms for a six-step run |
+
+**The price:** one Python process runs one thread at a time, so a runner grows by adding more runners. In the load test, half a processor was full between 40 and 60 users.
+
+**When I would change it:** if a profile shows that the runner itself is the slow part. Then only that part moves to Rust, behind the same Python call, as in [Python authors, Rust runs](https://github.com/shramanpadhalni-web/python-authors-rust-runs).
 
 ## Questions
 
