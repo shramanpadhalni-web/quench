@@ -10,6 +10,7 @@ The layout is the same in all three clouds. Control and runner use one image, pi
 | Runners | Fargate, 2 to 10 | Container App, 2 to 10 | Cloud Run, 1 to 10 |
 | Scales on | CPU | requests in flight | requests in flight |
 | Shared storage | EFS, encrypted | Azure Files | Cloud Storage bucket, versioned |
+| Recorded runs, for control only | a folder of its own | a share of its own | a bucket of its own |
 | Keys and tokens | Secrets Manager | Key Vault | Secret Manager |
 | Identity | an IAM role per part | a managed identity per part | a service account per part |
 | Entry | internal load balancer | internal ingress | internal ingress |
@@ -21,9 +22,11 @@ The tests that come with each recipe fail if any of these stops being true.
 
 - A runner mounts storage read only.
 - A runner can't read the signing key.
+- A runner can't reach the recorded runs.
+- Control can't read the token for your tools.
 - There is never more than one control.
 
-The recipes also keep every endpoint on the private network, and every request needs a token.
+The recipes also keep every endpoint on the private network, and every request needs a key.
 
 ## AWS
 
@@ -31,7 +34,7 @@ The recipes also keep every endpoint on the private network, and every request n
 
 Interactive version: [docs/interactive/deploy-aws.html](https://shramanpadhalni-web.github.io/quench/docs/interactive/deploy-aws.html)
 
-One internal load balancer takes all requests. Paths ending in `/run` go to the runners, and everything else goes to control. The file system refuses any mount without an IAM identity, and only control's role may write. During an update, the old control task stops before the new one starts, so two writers never overlap.
+One internal load balancer takes all requests. Paths ending in `/run` go to the runners, and everything else goes to control. The file system refuses any mount without an IAM identity, and only control's role may write. Each role can mount only its own folder. During an update, the old control task stops before the new one starts, so two writers never overlap.
 
 ## Azure
 
@@ -56,6 +59,7 @@ Cloud Run can also overlap two instances for a moment during an update, so the s
 ## What you bring
 
 - A private network, and a container registry with the image
-- Three secrets: the signing key, the API token and the token for your tools
+- Three secrets: the signing key, the runner's key for control and the token for your tools
+- The list of callers with their rights, and the list of tools a program may call
 - An endpoint for your tools that accepts `POST /<tool>` with `{"arguments": {...}}`
 - An agent that exports its tool calls as OpenTelemetry spans, with arguments and results included

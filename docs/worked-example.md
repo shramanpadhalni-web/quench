@@ -1,6 +1,6 @@
 # One request, call by call
 
-These requests and responses were captured from the service running locally: one control, one runner and a small set of lease tools. The leases are synthetic. Ids are shortened, and long text is cut where you see `...`.
+These requests and responses were captured from the service running locally: one control, one runner and a small set of lease tools. The leases are synthetic. Ids are shortened, and long text is cut where you see `...`. Each request carries the key of its caller: the agent may only send runs, the operator may look and sign, the app may only run.
 
 ![Sequence of calls for one lease](diagrams/call-flow.svg)
 
@@ -26,10 +26,33 @@ POST /v1/traces            → control
 
 The attributes are shown here as a plain object. On the wire they use the standard OTLP list format.
 
-## 2. After twelve runs, seal it
+## 2. After twelve runs, look and sign
+
+First a person looks at what Quench has learned:
+
+```http
+GET /v1/workflows/9f5d6c9a27926995            → control
+```
+```json
+{
+  "runs": 12,
+  "passed": ["no_branching", "purity"],
+  "refusals": [],
+  "digest": "b0dff8a82bde...",
+  "steps": [
+    {"step": 0, "tool": "read_lease", "sends": {"document_id": "from the caller"}},
+    {"step": 1, "tool": "extract_clause",
+     "sends": {"clause_type": "always 'term'", "text": "from the answer of step 0"}},
+    ...
+  ]
+}
+```
+
+Then they sign exactly this. If new runs changed the steps in the meantime, the digest no longer fits and the signature is refused.
 
 ```http
 POST /v1/workflows/9f5d6c9a27926995/seal            → control
+{"digest": "b0dff8a82bde..."}
 ```
 ```json
 {
@@ -108,6 +131,7 @@ Every one of these returns `"handled": false` and a reason. Your app then calls 
 | An input the workflow has never seen | `unknown input: region` |
 | A tool failed | `step 0 failed: RuntimeError: read_lease: HTTP 422 ...` |
 | Someone revoked it | `workflow is revoked, not sealed` |
+| Someone stopped everything | `all execution was stopped by an operator` |
 
 If a tool was already involved, the reply also says what finished:
 
@@ -125,6 +149,6 @@ If a tool was already involved, the reply also says what finished:
 One `if`. The rest of your code stays as it is.
 
 ```python
-answer = post(f"{RUNNER}/v1/workflows/{workflow}/run", {"inputs": {"document_id": lease}})
+answer = post(f"{RUNNER}/v1/workflows/{workflow}/run", {"inputs": {"document_id": lease}}, key=APP_KEY)
 result = answer["output"] if answer["handled"] else agent.run(lease)
 ```

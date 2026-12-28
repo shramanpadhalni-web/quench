@@ -4,9 +4,9 @@
 
 [![A lease workflow, from agent runs to a run without a model](docs/media/demo.gif)](docs/media/demo.mp4)
 
-**[Watch the 3½ minute walkthrough](docs/media/demo.mp4)** · [Try the demo](#try-it) · [Architecture](docs/architecture.md) · [One request, call by call](docs/worked-example.md) · [Decisions](docs/decisions.md) · [Tests and load](docs/testing.md) · [Risks](docs/risks.md) · [AWS, Azure and Google Cloud](docs/cloud.md)
+**[Watch the 3½ minute walkthrough](docs/media/demo.mp4)** · [Try the demo](#try-it) · [Architecture](docs/architecture.md) · [One request, call by call](docs/worked-example.md) · [Decisions](docs/decisions.md) · [Tests and load](docs/testing.md) · [Risks](docs/risks.md) · [OWASP](docs/standards.md) · [AWS, Azure and Google Cloud](docs/cloud.md)
 
-**On this page:** [The problem](#the-problem) · [What Quench does](#what-quench-does) · [Example](#an-example-from-start-to-finish) · [How it works](#how-it-works) · [Adding it to your app](#adding-it-to-your-app) · [When to use it](#when-to-use-it) · [Try it](#try-it) · [Numbers](#numbers) · [Cloud](#in-your-cloud) · [Why Python](#why-python) · [Questions](#questions) · [Status](#status)
+**On this page:** [The problem](#the-problem) · [What Quench does](#what-quench-does) · [Example](#an-example-from-start-to-finish) · [How it works](#how-it-works) · [Adding it to your app](#adding-it-to-your-app) · [When to use it](#when-to-use-it) · [Try it](#try-it) · [Numbers](#numbers) · [Cloud](#in-your-cloud) · [Security](#security) · [Why Python](#why-python) · [Questions](#questions) · [Status](#status)
 
 ## The problem
 
@@ -73,12 +73,12 @@ There are two parts. **Control** (top) learns and signs. **Runners** (bottom) do
 | 1. Collect | The agent's tool calls are sent to control as a log | The agent itself doesn't change |
 | 2. Compile | Runs with the same steps are grouped, and every input is traced to its source | This becomes the program |
 | 3. Check | At least ten runs must take the same steps, and the same input must always give the same output | Some tasks look repeatable and are not |
-| 4. Sign | The program is locked with a digital signature | Nobody can change it later without being noticed |
+| 4. Sign | A person looks at the steps, and the program is locked with a digital signature | Nobody can change it later without being noticed |
 | 5. Shadow | It is compared with ten new agent runs | It earns trust before it is used |
 | 6. Verify | For every request, a runner checks the signature and the inputs first | Nothing starts if something is off |
 | 7. Run | The runner calls your tools, one step at a time | There is no model in this part at all |
 
-Control has the signing key but never calls your tools. Runners call your tools but don't have the key, and they can only read the programs. One gap is left: today both accept the same API token, so a token stolen from a runner also opens control's API. [That and other risks](docs/risks.md)
+Control has the signing key but never calls your tools. Runners call your tools but don't have the key, and they can only read the programs. Every caller has a key of its own, and one that may teach can never sign. [What is still weak](docs/risks.md)
 
 ### What the calls look like
 
@@ -108,7 +108,7 @@ The download on this page is a demo. This is how the full service connects to an
 Send the agent's tool calls to Quench as OpenTelemetry spans, a common logging format that many agent frameworks can already export. Then add one `if`:
 
 ```python
-answer = post(f"{RUNNER}/v1/workflows/{workflow}/run", {"inputs": {"document_id": lease}})
+answer = post(f"{RUNNER}/v1/workflows/{workflow}/run", {"inputs": {"document_id": lease}}, key=APP_KEY)
 result = answer["output"] if answer["handled"] else agent.run(lease)
 ```
 
@@ -171,6 +171,19 @@ Quench is built as one container image with two roles, and there is a Terraform 
 
 The containers are tested end to end on a local machine. The recipes pass `terraform validate` and their own tests, which check things like "a runner can't read the signing key". **They have not been deployed to a live account yet.** [Diagrams and details](docs/cloud.md)
 
+## Security
+
+A program that acts without a model has to be safe in other ways than an agent. I compared Quench line by line with the **OWASP Top 10 for Agentic Applications 2026**, the OWASP lists for LLM applications and for MCP, and NIST's zero trust: 3 of the 10 agent risks are held, 7 partly, none is open.
+
+| Question | Answer |
+|---|---|
+| Can an agent teach something bad and have it signed? | Not alone. The key that teaches can't sign, and a person sees every step first |
+| Can a stolen runner do more than run? | No. It can't sign, can't read the recorded runs, and calls only the tools on its list |
+| Can I stop everything? | Yes, with one call. The work goes back to the agent |
+| Who did what? | The log names the key behind each action |
+
+It is my own comparison, not a certificate. [All ten risks, what is only partly solved, and what I changed](docs/standards.md)
+
 ## Why Python
 
 | Reason | What it means here |
@@ -179,7 +192,7 @@ The containers are tested end to end on a local machine. The recipes pass `terra
 | **It must not bring trouble** | Each dependency of Quench becomes one of yours. The core needs a single one, `cryptography` |
 | **The gain isn't in the language** | What it saves is model calls, and those take seconds. Quench itself needs about 0.3 ms for a six-step run |
 
-**The price:** one Python process runs one thread at a time, so a runner grows by adding more runners. In the load test, half a processor was full between 40 and 60 users.
+**The price:** one Python process runs one thread at a time, so a runner grows by adding more runners. In the load test, half a processor was full between 40 and 80 users, depending on what else the computer did.
 
 **When I would change it:** if a profile shows that the runner itself is the slow part. Then only that part moves to Rust, behind the same Python call, as in [Python authors, Rust runs](https://github.com/shramanpadhalni-web/python-authors-rust-runs).
 
@@ -200,6 +213,8 @@ The containers are tested end to end on a local machine. The recipes pass `terra
 ## Status
 
 **Works today:** trace capture, compiling, the repeatability checks, signing, automatic shadow comparison, promotion and demotion, running without a model, the control and runner service, a command line, an MCP server and a small dashboard.
+
+The demo to download is version 0.2.0. It shows the learning, the checks and the signature. The separate keys, the stop call and the other changes from the security check are newer and belong to the service.
 
 **Not there yet:**
 

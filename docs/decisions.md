@@ -32,7 +32,15 @@ Each one has a price. I write it down, so that nobody has to find out later.
 
 **The decision.** Two roles and a folder that runners may only read. That rule is enforced three times: by the settings check, by the mount and by the cloud identity.
 
-**The price.** Control can't be doubled, so an update means a short gap in learning. Sealed work goes on. And today both roles accept the same API token, see [Risks](risks.md).
+**The price.** Control can't be doubled, so an update means a short gap in learning. Sealed work goes on.
+
+## A key for each caller
+
+**The problem.** Control and runners were apart, but accepted the same token. Whoever stole it from a runner could send ten made-up runs, have them signed, send ten more, and own a properly signed program.
+
+**The decision.** Each caller has a key with few rights and a last day. A key that may teach can't have the right to sign: the service doesn't start with one. A signature also needs the digest of the steps a person was shown.
+
+**The price.** A new key needs a restart. One person with two keys can still do both. A company login would be better for people, and is the next step.
 
 ## A refusal is a normal answer
 

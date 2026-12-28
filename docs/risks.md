@@ -4,14 +4,17 @@ What I would tell a customer before the first pilot.
 
 | | Weakness | What can happen | What I would do |
 |---|---|---|---|
-| 1 | **Control and runners accept the same API token** | whoever steals it from a runner can teach and seal programs through control's API. They still can't sign a file themselves or change one | a second token for sealing and revoking |
-| 2 | **Recorded runs are never deleted, and all are read for each comparison** | control gets slower with every run, see below | keep a window for each task |
-| 3 | **Recorded runs hold plain business data** | a leak of the folder is a leak of that data | mask it on the way in, and delete it after a while |
-| 4 | **The list of states is not signed** | write access to the storage could bring back a revoked program | sign each entry |
-| 5 | **Only inputs are watched for change** | a tool that keeps its form but means something else is not noticed | let the agent repeat one run in a hundred and compare |
-| 6 | **A tool that fails in the middle leaves work half done** | the agent gets the list of finished steps and has to go on from there | an undo step for tools that have one |
-| 7 | No setup ran in a live cloud account | surprises on the first day | one deployment to a test account |
-| 8 | Counters and logs, but no alerts and no traces | an operator has to look | alerts, one trace for each run |
+| 1 | **A person can sign without reading** | a bad habit of an agent becomes a program | few people with that right, and a second signature for tools that change something |
+| 2 | **Recorded runs hold plain business data**, for 90 days | a leak of that folder is a leak of that data | mask it on the way in |
+| 3 | **All recorded runs are read for each comparison** | control gets slower with every run, see below | keep a window for each task |
+| 4 | **Only inputs are watched for change** | a tool that keeps its form but means something else is not noticed | let the agent repeat one run in a hundred and compare |
+| 5 | **A tool that fails in the middle leaves work half done** | the agent gets the list of finished steps and has to go on from there | an undo step for tools that have one |
+| 6 | A stolen key works until its last day, or until it is taken off the list | it opens one door: teach, sign or run | company login, and keys tied to a machine |
+| 7 | Stopping works before the next run | a run that has begun is finished | look again before each step |
+| 8 | No setup ran in a live cloud account | surprises on the first day | one deployment to a test account |
+| 9 | Counters and logs, but no alerts and no traces | an operator has to look | alerts, one trace for each run |
+
+Three weaknesses that stood here are closed since 28 December 2026: one token for everything, recorded runs without an end, and a list of states without a signature. [What else changed](standards.md#what-this-comparison-changed)
 
 ## What breaks first
 

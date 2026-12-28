@@ -29,7 +29,18 @@ Quench is written in Python. Trace sources, storage and tool calls all sit behin
 | Calls your tools | never | yes |
 | Takes requests to | receive spans, seal, revoke | run |
 
-If a runner is compromised, it can misuse the tools it was already allowed to call. It can't sign a new workflow or change a stored one. Control is a single writer, so if it's down, nothing new is learned but sealed workflows keep running.
+If a runner is compromised, it can misuse the tools it was already allowed to call. It can't sign a new workflow, change a stored one or read the recorded runs. Control is a single writer, so if it's down, nothing new is learned but sealed workflows keep running.
+
+Every caller has a key of its own:
+
+| Caller | May |
+|---|---|
+| agent | send its runs |
+| operator | look, sign, revoke, stop |
+| app | run |
+| runner | tell control that a tool has changed |
+
+A key that may send runs can't have the right to sign. So nobody who takes over an agent can turn their own runs into a program.
 
 ## Is it repeatable?
 
@@ -70,11 +81,12 @@ A bad request can't demote a workflow. It is demoted only when one of your own t
 
 A runner checks these in order. If one fails, it returns a reason and the caller gives the work to the agent.
 
-1. The workflow is sealed, and not revoked.
+1. Nobody has stopped everything, the workflow is sealed, and the list that says so is signed by control.
 2. The signature is valid.
 3. The signer is on the list of trusted keys.
 4. The steps in the file match the digest that was signed.
-5. Every input is there, nothing extra was sent, and each has the shape that was sealed.
+5. Every tool is on the list of this runner.
+6. Every input is there, nothing extra was sent, and each has the shape that was sealed.
 
 All of that happens before the first tool call. Each later step is checked again once its input is known. If a tool then fails or answers in a new shape, the workflow stops partway. The reply lists the steps that finished, so the agent knows what already happened.
 
@@ -83,5 +95,5 @@ Every tool call carries an `Idempotency-Key` made from the run id and the step n
 ## Limits worth knowing
 
 - The output check only sees the period it was given. Something that changes once a day looks constant in fifteen minutes of runs.
-- The workflow's state is not covered by the signature. Someone who can write to storage could mark a revoked workflow as sealed, so only control should have write access. They still couldn't change what it does.
+- A runner refuses a list of states that is older than the last one it saw. One that has just started has seen none yet, so only control should have write access to storage.
 - Quench doesn't sandbox your tools. It calls them through your own endpoint, with whatever checks that endpoint has.
